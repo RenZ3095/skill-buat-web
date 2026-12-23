@@ -1,0 +1,105 @@
+# skill-buat-web (`app-studio-orchestrator`)
+
+Portable Agent Skill (standar terbuka [`agentskills.io`](https://agentskills.io)) untuk **Google Antigravity** dan **Hermes Agent** — merancang, mendesain, membangun, dan menguji web/aplikasi secara end-to-end dengan sistem multi-agent hemat kuota.
+
+## Fitur Utama
+- **Plan & Design First (No Code Before Design Sign-Off)**:
+  1. **Phase 0**: Inisialisasi state bus + pemindaian otomatis skill lokal di laptop (`discover_skills.py`) & rekomendasi skill GitHub (UI, Motion/Animation, Codebase, QA).
+  2. **Phase 1 (`pm-analyst`)**: Menyusun `PRD.md` & `SRS.md` dengan ID terukur (`FR-xxx`, `NFR-xxx`).
+  3. **Phase 2 (`architect`)**: Memilih tech stack paling cocok lewat matriks keputusan + ADR, diagram Mermaid, `contracts/api-contract.yaml`, dan `contracts/db-schema.*`.
+  4. **Phase 3 (`ui-designer`)**: Design System, Figma Variables (`contracts/design-tokens.json` W3C DTCG), wireframe SVG export, **interactive HTML Design Canvas** (`design/canvas.html`), aset visual, dan spesifikasi animasi/Motion.
+  5. **Phase 4 (`fe-engineer` & `be-engineer`)**: Coding paralel berbasis kontrak + aktivasi skill UI/Motion/Codebase.
+  6. **Phase 5 (`qa-guardian`)**: Audit QA 5 lapis (static checks, SRS traceability, Playwright/Browser visual desktop & mobile, motion/a11y, security) dengan batas maksimal 2 loop perbaikan.
+- **Zero-Reread Communication Bus (`scripts/agent_bus.py`)**: Agen saling berkomunikasi lewat `.agent-bus/STATE.json`, handoff ringkas (`<= 500` token), kontrak, dan tiket bug berjangkar baris (`file:Lstart-Lend`) tanpa membaca ulang seluruh repositori.
+- **Quota-Longevity Model Routing**: Dirancang khusus untuk **Google One AI Pro (Antigravity)** + **ChatGPT Business 2 Seats (Hermes/Codex)**.
+
+---
+
+## Cara Pasang Cepat
+
+### 1. Di Hermes Agent (Langsung dari GitHub)
+```bash
+hermes skills tap add RenZ3095/skill-buat-web
+hermes skills install RenZ3095/skill-buat-web/app-studio-orchestrator
+hermes skills list --source local
+```
+
+### 2. Pasang Sekaligus untuk Antigravity + Hermes (1 Sumber di Laptop)
+```bash
+git clone https://github.com/RenZ3095/skill-buat-web.git /tmp/skill-buat-web
+python3 /tmp/skill-buat-web/skills/app-studio-orchestrator/scripts/setup_hermes.py \
+  --install-plugins \
+  --install-recommended-skills \
+  --setup-2seat-profiles
+```
+*(Hapus `--setup-2seat-profiles` jika kamu hanya ingin memakai 1 profil Hermes.)*
+
+### 3. Via `npx skills` (Open Agent Skills CLI)
+```bash
+npx skills add RenZ3095/skill-buat-web --skill app-studio-orchestrator
+```
+
+---
+
+## Setup Akun & Routing Model Hemat Kuota di Hermes
+
+1. **Login ChatGPT Business (Codex OAuth)**:
+   ```bash
+   # Jika memakai 2 profil terpisah (Seat A & Seat B):
+   hermes -p builder auth add openai-codex
+   hermes -p studio-qa auth add openai-codex
+
+   # Atau jika memakai 1 profil default:
+   hermes auth add openai-codex
+   ```
+
+2. **Atur Subagent Model Routing (`advanced-delegation`)**:
+   ```bash
+   hermes plugins install advanced-delegation
+   hermes delegation config
+   ```
+   Gunakan 4 rute berikut:
+   | Route | Model & Reasoning | Peran |
+   | :--- | :--- | :--- |
+   | `build` *(default)* | `openai-codex` · `gpt-6.2-sol` (`medium`) | `orchestrator`, `architect`, `fe-engineer`, `be-engineer` |
+   | `visual-pm` | `openai-codex` · `gpt-6.1-terra` (`medium`) | `pm-analyst`, `ui-designer`, review visual |
+   | `fast-qa` | `openai-codex` · `gpt-6-luna` (`low`) | `qa-guardian`, unit test, lint, ringkasan bus |
+   | `deep` | `openai-codex` · `gpt-6.2-astra` (`high`) | Eskalasi khusus bug P0 / arsitektur kompleks |
+
+---
+
+## Prompt Siap Paste untuk Antigravity IDE (Otomatis Pasang ke Hermes)
+Paste prompt ini di chat **Antigravity IDE** pada laptop kamu:
+
+```text
+Clone https://github.com/RenZ3095/skill-buat-web.git ke folder sementara, lalu jalankan:
+python3 <folder-clone>/skills/app-studio-orchestrator/scripts/setup_hermes.py --install-plugins --install-recommended-skills --setup-2seat-profiles
+Jangan menimpa auth.json, .env, atau config.yaml Hermes yang sudah ada. Setelah selesai, verifikasi dengan `hermes skills list --source local` dan `python3 ~/.agents/skills/app-studio-orchestrator/scripts/discover_skills.py`, lalu tampilkan langkah login OAuth (`hermes auth add openai-codex`) dan `hermes delegation config` untuk saya jalankan sendiri.
+```
+
+---
+
+## Struktur Repositori
+```text
+skills/
+└── app-studio-orchestrator/
+    ├── SKILL.md
+    ├── references/
+    │   ├── agent-roles.md
+    │   ├── communication-protocol.md
+    │   ├── design-and-canvas-workflow.md
+    │   ├── model-routing.md
+    │   ├── qa-protocol.md
+    │   ├── recommended-skills.md
+    │   └── tech-stack-matrix.md
+    ├── templates/
+    │   ├── ARCHITECTURE.template.md
+    │   ├── DESIGN_SYSTEM.template.md
+    │   ├── PRD.template.md
+    │   ├── QA_REPORT.template.md
+    │   └── SRS.template.md
+    └── scripts/
+        ├── agent_bus.py
+        ├── discover_skills.py
+        └── setup_hermes.py
+```
