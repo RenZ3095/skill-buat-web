@@ -10,7 +10,8 @@ Portable Agent Skill (standar terbuka [`agentskills.io`](https://agentskills.io)
   4. **Phase 3 (`ui-designer`)**: Design System, Figma Variables (`contracts/design-tokens.json` W3C DTCG), wireframe SVG export, **interactive HTML Design Canvas** (`design/canvas.html`), aset visual, dan spesifikasi animasi/Motion.
   5. **Phase 4 (`fe-engineer` & `be-engineer`)**: Coding paralel berbasis kontrak + aktivasi skill UI/Motion/Codebase.
   6. **Phase 5 (`qa-guardian`)**: Audit QA 5 lapis (static checks, SRS traceability, Playwright/Browser visual desktop & mobile, motion/a11y, security) dengan batas maksimal 2 loop perbaikan.
-- **Zero-Reread Communication Bus (`scripts/agent_bus.py`)**: Agen saling berkomunikasi lewat `.agent-bus/STATE.json`, handoff ringkas (`<= 500` token), kontrak, dan tiket bug berjangkar baris (`file:Lstart-Lend`) tanpa membaca ulang seluruh repositori.
+- **Zero-Reread Communication Bus (`scripts/agent_bus.py`)**: Agen saling berkomunikasi lewat `.agent-bus/STATE.json`, handoff ringkas (`<= 500` token), kontrak, dan tiket bug berjangkar baris (`file:Lstart-Lend`) tanpa membaca ulang seluruh repositori. Saat `agent_bus.py init` dijalankan di proyek baru, file **`AGENTS.md`** dan **`GEMINI.md`** otomatis dibuat untuk mengunci aturan studio di Antigravity maupun Hermes.
+- **2-Seat Hermes Persona Profiles (`SOUL.md`)**: `setup_hermes.py --setup-2seat-profiles` otomatis menyiapkan profil `builder` (Seat A — Orchestrator, Architect, FE, BE) dan `studio-qa` (Seat B — PM, UI Critic, QA Guardian) lengkap dengan `SOUL.md` masing-masing.
 - **Quota-Longevity Model Routing**: Dirancang khusus untuk **Google One AI Pro (Antigravity)** + **ChatGPT Business 2 Seats (Hermes/Codex)**.
 
 ---
@@ -93,11 +94,15 @@ skills/
     │   ├── recommended-skills.md
     │   └── tech-stack-matrix.md
     ├── templates/
+    │   ├── AGENTS.template.md
     │   ├── ARCHITECTURE.template.md
     │   ├── DESIGN_SYSTEM.template.md
     │   ├── PRD.template.md
     │   ├── QA_REPORT.template.md
-    │   └── SRS.template.md
+    │   ├── SRS.template.md
+    │   └── hermes/
+    │       ├── SOUL.builder.md
+    │       └── SOUL.studio-qa.md
     └── scripts/
         ├── agent_bus.py
         ├── discover_skills.py

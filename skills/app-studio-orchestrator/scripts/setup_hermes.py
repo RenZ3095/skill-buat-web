@@ -64,21 +64,24 @@ def make_scripts_executable(skill_dir: Path) -> None:
         py_file.chmod(mode | stat.S_IXUSR | stat.S_IXGRP | stat.S_IXOTH)
 
 
-def scaffold_two_seat_profiles(hermes_home: Path, skill_canonical: Path) -> None:
-    """Create starter folders for 2 ChatGPT Business seat profiles without touching existing configs."""
+def scaffold_two_seat_profiles(hermes_home: Path, skill_canonical: Path, force_soul: bool = False) -> None:
+    """Create starter folders, config.yaml, and SOUL.md for 2 ChatGPT Business seat profiles without touching existing configs."""
     profiles = {
         "builder": (
             "# Hermes Profile: builder (ChatGPT Business Seat A — Primary Coding & Architecture)\n"
             "# Run `hermes -p builder auth add openai-codex` then `hermes -p builder model` to select gpt-6.2-sol (medium).\n"
-            "home_mode: profile\n"
+            "home_mode: profile\n",
+            "SOUL.builder.md",
         ),
         "studio-qa": (
             "# Hermes Profile: studio-qa (ChatGPT Business Seat B — PM, Visual Critique & QA)\n"
             "# Run `hermes -p studio-qa auth add openai-codex` then `hermes -p studio-qa model` to select gpt-6.1-terra / gpt-6-luna.\n"
-            "home_mode: profile\n"
+            "home_mode: profile\n",
+            "SOUL.studio-qa.md",
         ),
     }
-    for name, starter_yaml in profiles.items():
+    soul_dir = skill_canonical / "templates" / "hermes"
+    for name, (starter_yaml, soul_filename) in profiles.items():
         pdir = hermes_home / "profiles" / name
         pdir.mkdir(parents=True, exist_ok=True)
         cfg = pdir / "config.yaml"
@@ -87,6 +90,16 @@ def scaffold_two_seat_profiles(hermes_home: Path, skill_canonical: Path) -> None
             print(f"[created] {cfg}")
         else:
             print(f"[kept]    {cfg} (already exists)")
+
+        soul_src = soul_dir / soul_filename
+        soul_dst = pdir / "SOUL.md"
+        if soul_src.exists():
+            if not soul_dst.exists() or force_soul:
+                shutil.copy2(soul_src, soul_dst)
+                print(f"[soul]    {soul_dst}")
+            else:
+                print(f"[kept]    {soul_dst} (already exists; pass --force-soul to overwrite)")
+
         mode = link_or_copy(skill_canonical, pdir / "skills" / SKILL_NAME)
         print(f"[skill]   profile '{name}' -> {mode}")
 
@@ -98,7 +111,8 @@ def main() -> None:
     parser.add_argument("--home-dir", default=str(Path.home()), help="Override user home directory (useful for testing)")
     parser.add_argument("--install-plugins", action="store_true", help="Install Hermes official advanced-delegation plugin")
     parser.add_argument("--install-recommended-skills", action="store_true", help="Install curated UI/Motion/Codebase skills into Hermes")
-    parser.add_argument("--setup-2seat-profiles", action="store_true", help="Scaffold builder (Seat A) and studio-qa (Seat B) Hermes profiles")
+    parser.add_argument("--setup-2seat-profiles", action="store_true", help="Scaffold builder (Seat A) and studio-qa (Seat B) Hermes profiles with SOUL.md")
+    parser.add_argument("--force-soul", action="store_true", help="Overwrite existing profile SOUL.md files when using --setup-2seat-profiles")
     parser.add_argument("--project-dir", help="Optional project repo path to also install into .agents/skills/ and run `hermes skills trust`")
     args = parser.parse_args()
 
@@ -132,8 +146,8 @@ def main() -> None:
         print(f"[project] Synced to {proj_target}")
 
     if args.setup_2seat_profiles:
-        print("\n=== 3. Scaffolding 2-Seat Hermes Profiles (builder & studio-qa) ===")
-        scaffold_two_seat_profiles(hermes_home, canonical)
+        print("\n=== 3. Scaffolding 2-Seat Hermes Profiles (builder & studio-qa + SOUL.md) ===")
+        scaffold_two_seat_profiles(hermes_home, canonical, force_soul=args.force_soul)
 
     print("\n=== 4. Checking Hermes CLI ===")
     hermes_bin = shutil.which("hermes")

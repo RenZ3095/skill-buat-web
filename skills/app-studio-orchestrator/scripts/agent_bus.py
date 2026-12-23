@@ -128,6 +128,23 @@ def cmd_init(args: argparse.Namespace) -> None:
     msg_path = bdir / MESSAGES_FILE
     if not msg_path.exists() or args.force:
         msg_path.write_text("", encoding="utf-8")
+
+    # Auto-generate AGENTS.md and GEMINI.md so Antigravity & Hermes enforce zero-reread rules
+    template_path = Path(__file__).resolve().parent.parent / "templates" / "AGENTS.template.md"
+    if template_path.exists():
+        rendered = (
+            template_path.read_text(encoding="utf-8")
+            .replace("{{PROJECT_NAME}}", args.project)
+            .replace("{{AGENT_BUS_SCRIPT}}", str(Path(__file__).resolve()))
+        )
+        for rule_file in ("AGENTS.md", "GEMINI.md"):
+            target = root / rule_file
+            if not target.exists() or args.force:
+                target.write_text(rendered, encoding="utf-8")
+                print(f"[created] {target}")
+            else:
+                print(f"[kept]    {target} (already exists)")
+
     print(f"Initialized App Studio bus for '{args.project}' at {bdir}")
 
 
