@@ -1,6 +1,30 @@
 # skill-buat-web (`app-studio-orchestrator`)
 
-Portable Agent Skill (standar terbuka [`agentskills.io`](https://agentskills.io)) untuk **Google Antigravity** dan **Hermes Agent** — merancang, mendesain, membangun, dan menguji web/aplikasi secara end-to-end dengan sistem multi-agent hemat kuota.
+Portable Agent Skill (standar terbuka [`agentskills.io`](https://agentskills.io)) untuk **Google Antigravity**, **Codex** dan **Hermes Agent** — merancang, mendesain, membangun, dan menguji web/aplikasi secara end-to-end dengan sistem multi-agent hemat kuota.
+
+## Versi 1.1.0 • Antigravity dan Codex
+
+Dari root repo skill, gunakan Python 3.10+ dan folder aplikasi yang sudah ada.
+
+```bash
+python3 -m unittest discover -s tests -v
+python3 skills/app-studio-orchestrator/scripts/install_project.py "$HOME/proyek/aplikasi"
+```
+
+Installer menyalin satu skill ke `.agents/skills/app-studio-orchestrator` di proyek. Instalasi identik aman diulang. Jika berbeda, tinjau perubahan lalu tambahkan `--upgrade` untuk membuat cadangan di root proyek. Pindahkan cadangan keluar sebelum commit. Tidak perlu memasang Hermes. Untuk sesi remote sertakan direktori skill dalam checkout proyek. Buka sesi baru pada folder aplikasi.
+
+Coba di Codex dengan `$app-studio-orchestrator` atau sebut nama skill di Antigravity. Gunakan prompt berikut.
+
+> Gunakan app-studio-orchestrator dalam mode AUDIT. Tunjukkan path SKILL.md, delapan mode, dan bukti yang diperlukan pada Gate 5. Jangan ubah file atau jalankan deploy.
+
+Pastikan jawaban menyebut staging lulus, izin eksplisit, SHA dan target. Bila skill tidak ditemukan, cek folder workspace dan duplikasi instalasi global. Jika Python atau browser tidak tersedia, laporkan tes yang belum dijalankan. Untuk masalah state, baca status dan brief sebelum mencoba init. Jangan gunakan --force untuk resume.
+
+- [Panduan dari perancangan hingga operasi](skills/app-studio-orchestrator/references/delivery.md)
+- [Prompt proyek, mode dan handoff](skills/app-studio-orchestrator/references/prompts.md)
+- [Prosedur release, target hosting dan pemulihan](skills/app-studio-orchestrator/references/release-controls.md)
+- [Template bukti](skills/app-studio-orchestrator/templates/RELEASE.template.md)
+
+Perubahan sejak 1.0 mencakup delapan mode, instalasi proyek, fase 6 staging, fase 7 produksi dan fase 8 pemantauan. Perintah release mencatat bukti dan memeriksa urutan, SHA serta target. Eksekusi CI/CD dan pengecekan izin tetap dilakukan di provider. Jangan gunakan perintah pencatatan sebagai mekanisme otorisasi.
 
 ## Fitur Utama
 - **Plan & Design First (No Code Before Design Sign-Off)**:
@@ -86,6 +110,9 @@ skills/
 └── app-studio-orchestrator/
     ├── SKILL.md
     ├── references/
+    │   ├── delivery.md
+    │   ├── prompts.md
+    │   ├── release-controls.md
     │   ├── agent-roles.md
     │   ├── communication-protocol.md
     │   ├── design-and-canvas-workflow.md
@@ -97,6 +124,7 @@ skills/
     │   ├── AGENTS.template.md
     │   ├── ARCHITECTURE.template.md
     │   ├── DESIGN_SYSTEM.template.md
+    │   ├── RELEASE.template.md
     │   ├── PRD.template.md
     │   ├── QA_REPORT.template.md
     │   ├── SRS.template.md
@@ -104,6 +132,7 @@ skills/
     │       ├── SOUL.builder.md
     │       └── SOUL.studio-qa.md
     └── scripts/
+        ├── install_project.py
         ├── agent_bus.py
         ├── discover_skills.py
         └── setup_hermes.py
