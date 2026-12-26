@@ -11,6 +11,7 @@ import datetime as dt
 import hashlib
 import json
 import sys
+import re
 from pathlib import Path
 from typing import Any
 
@@ -21,6 +22,9 @@ HANDOFFS_DIR = "handoffs"
 SKILLS_FILE = "discovered-skills.json"
 
 ROLE_SKILL_CATEGORIES: dict[str, list[str]] = {
+    "devops-engineer": ["codebase-craft", "qa-testing"],
+    "release-manager": ["qa-testing"],
+    "maintenance-agent": ["qa-testing"],
     "orchestrator": ["product-planning", "codebase-craft"],
     "pm-analyst": ["product-planning"],
     "architect": ["codebase-craft", "product-planning"],
@@ -31,6 +35,8 @@ ROLE_SKILL_CATEGORIES: dict[str, list[str]] = {
 }
 
 ROLE_CONTRACT_PREFIXES: dict[str, tuple[str, ...]] = {
+    **{role: ("docs/releases/", "docs/QA_REPORT.md", "docs/ARCHITECTURE.md")
+       for role in ("devops-engineer", "release-manager", "maintenance-agent")},
     "orchestrator": ("contracts/", "docs/"),
     "pm-analyst": ("docs/PRD.md", "docs/SRS.md"),
     "architect": ("docs/SRS.md", "contracts/"),
@@ -148,10 +154,50 @@ def cmd_init(args: argparse.Namespace) -> None:
     print(f"Initialized App Studio bus for '{args.project}' at {bdir}")
 
 
+ACTIVE = {"candidate", "staged", "authorized", "deployed", "incident"}
+TRANSITIONS = {
+    "stage-pass": ({"candidate"}, "staged", "phase-6-staging"),
+    "stage-fail": ({"candidate", "staged"}, "failed", "phase-5-qa"),
+    "approve": ({"staged"}, "authorized", "phase-7-production"),
+    "deploy": ({"authorized"}, "deployed", "phase-8-verification"),
+    "verify": ({"deployed"}, "verified", "phase-8-verified"),
+    "incident": ({"deployed", "verified", "authorized"}, "incident", "phase-8-recovery"),
+    "rollback": ({"incident"}, "rolled-back", "phase-5-qa"),
+    "abort": ({"candidate", "staged", "authorized"}, "aborted", "phase-5-qa"),
+}
+
+
+def cmd_release(args: argparse.Namespace) -> None:
+    """Record evidence only. No provider requests or implicit approvals."""
+    root = Path(args.dir).resolve()
+    state = load_state(root)
+    previous = state.get("release", {})
+    action = args.action
+    if not re.fullmatch("[a-f0-9]{40}", args.sha) or not args.target.strip() or not args.evidence.strip():
+        raise SystemExit("Provide full lowercase SHA, target and evidence reference")
+    if action == "candidate":
+        if not re.match(r"^phase-5(?:-|$)", state["phase"]) or previous.get("status") in ACTIVE:
+            raise SystemExit("Require Phase 5 and a closed previous release")
+        status, phase = "candidate", "phase-6-staging"
+    else:
+        allowed, status, phase = TRANSITIONS[action]
+        if (previous.get("status") not in allowed or previous.get("sha") != args.sha
+                or previous.get("target") != args.target):
+            raise SystemExit("Invalid release transition, SHA or target")
+    event = dict(sha=args.sha, target=args.target, status=status,
+                 evidence=args.evidence, action=action, at=utc_now())
+    state.setdefault("release_history", []).append(event)
+    state.update(phase=phase, release=event)
+    save_state(root, state)
+    print(phase, status)
+
+
 def cmd_phase(args: argparse.Namespace) -> None:
     root = Path(args.dir).resolve()
     state = load_state(root)
     if args.set:
+        if re.match(r"^phase-[678](?:-|$)", args.set) or state.get("release", {}).get("status") in ACTIVE:
+            raise SystemExit("Use release for stages 6–8 and recovery")
         state["phase"] = args.set
     for decision in args.decision or []:
         if decision not in state["locked_decisions"]:
@@ -379,6 +425,12 @@ def build_parser() -> argparse.ArgumentParser:
     p_phase.add_argument("--set", help="New phase identifier")
     p_phase.add_argument("--decision", action="append", help="Locked decision (repeatable)")
     p_phase.set_defaults(func=cmd_phase)
+
+    release = sub.add_parser("release", help="Record verified release evidence without deploying")
+    release.add_argument("action", choices=["candidate", *TRANSITIONS])
+    for key in ("sha", "target", "evidence"):
+        release.add_argument("--" + key, required=True)
+    release.set_defaults(func=cmd_release)
 
     p_reg = sub.add_parser("register", help="Register a file summary & exports in STATE.json")
     p_reg.add_argument("--path", required=True, help="Relative file path")
