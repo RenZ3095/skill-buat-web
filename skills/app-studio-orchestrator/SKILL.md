@@ -11,7 +11,7 @@ description: >-
   models for maximum quota longevity on Google One AI Pro and ChatGPT Business (2 seats).
   Do not load for trivial one-line bugfixes, single-file tweaks, or pure Q&A.
 metadata:
-  version: "1.1.0"
+  version: "1.2.0"
   standard: "agentskills.io"
   compatibility: "antigravity, codex, hermes-agent"
   category: "software-development"
@@ -21,6 +21,11 @@ metadata:
 # App Studio Orchestrator (Antigravity + Codex + Hermes)
 
 A structured, multi-agent software studio workflow that enforces **Plan -> Architect -> Design/Canvas -> Build -> QA -> Staging -> Production -> Verification**, minimizes token burn via a **Zero-Reread Context Bus**, leverages installed local & GitHub skills for high-craft UI/Motion/codebase quality, and preserves quota on **Google One AI Pro** and **ChatGPT Business (2 seats)**.
+
+## Session protocol v1.2
+
+Select the mode below first. AUDIT stays read-only. For writable work follow [bus controls](references/bus-controls.md). Run doctor, then resume if a bus exists or init once. Restore the latest handoff, decisions, open blockers and tasks before editing. Register planned tasks, update progress with evidence, and check progress before each handoff. Use one shared project root for the bus.
+Record real Gate 1–3 sign-offs with local artifact paths. Re-check approvals after edits. Record Gate 4 with a nonempty QA report and full SHA. Never fabricate approval references. A local CLI check cannot authenticate an approver. Count QA retries via phase transitions. Escalate after two rounds. Do not reset state to bypass checks.
 
 ## Choose scope before Phase 0
 

@@ -2,7 +2,9 @@
 
 Portable Agent Skill (standar terbuka [`agentskills.io`](https://agentskills.io)) untuk **Google Antigravity**, **Codex** dan **Hermes Agent** — merancang, mendesain, membangun, dan menguji web/aplikasi secara end-to-end dengan sistem multi-agent hemat kuota.
 
-## Versi 1.1.0 • Antigravity dan Codex
+## Versi 1.2.0 • Antigravity dan Codex
+
+Baru di 1.2.0 • [Panduan bus dan migrasi](skills/app-studio-orchestrator/references/bus-controls.md). Persetujuan Gate 1–4 terkait isi artefak, pemblokiran P0/P1, batas dua putaran QA, penguncian lokal, resume, progress berbasis task, doctor dan backup global. CLI hanya mencatat bukti yang diberikan operator. Gunakan provider untuk otorisasi produksi.
 
 Dari root repo skill, gunakan Python 3.10+ dan folder aplikasi yang sudah ada.
 
@@ -10,6 +12,8 @@ Dari root repo skill, gunakan Python 3.10+ dan folder aplikasi yang sudah ada.
 python3 -m unittest discover -s tests -v
 python3 skills/app-studio-orchestrator/scripts/install_project.py "$HOME/proyek/aplikasi"
 ```
+
+Uji runtime opsional dengan `python3 tests/runtime_smoke.py --live` setelah login ke agy dan codex. Memakai kuota satu prompt per CLI, menguji pembacaan versi dan bukti Gate 4 dengan kode acak pada salinan sementara. Tidak menginstal secara global. PASS berarti CLI membaca referensi yang tepat, bukan sertifikasi deployment.
 
 Installer menyalin satu skill ke `.agents/skills/app-studio-orchestrator` di proyek. Instalasi identik aman diulang. Jika berbeda, tinjau perubahan lalu tambahkan `--upgrade` untuk membuat cadangan di root proyek. Pindahkan cadangan keluar sebelum commit. Tidak perlu memasang Hermes. Untuk sesi remote sertakan direktori skill dalam checkout proyek. Buka sesi baru pada folder aplikasi.
 
@@ -110,6 +114,7 @@ skills/
 └── app-studio-orchestrator/
     ├── SKILL.md
     ├── references/
+    │   ├── bus-controls.md
     │   ├── delivery.md
     │   ├── prompts.md
     │   ├── release-controls.md
@@ -132,6 +137,7 @@ skills/
     │       ├── SOUL.builder.md
     │       └── SOUL.studio-qa.md
     └── scripts/
+        ├── studio_controls.py
         ├── install_project.py
         ├── agent_bus.py
         ├── discover_skills.py

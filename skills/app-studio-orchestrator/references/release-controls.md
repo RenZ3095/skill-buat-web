@@ -1,5 +1,5 @@
 # Kontrol rilis
-Gunakan [panduan operasional](delivery.md) dan [catatan rilis](../templates/RELEASE.template.md). Untuk proyek baru pilih target hosting dalam ADR. Untuk proyek lama cocokkan dengan pipeline aktual. Pertahankan satu penulis bus per proyek.
+Ikuti [aturan bus](bus-controls.md) lebih dulu. Gunakan [panduan operasional](delivery.md) dan [catatan rilis](../templates/RELEASE.template.md). Untuk proyek baru pilih target hosting dalam ADR. Untuk proyek lama cocokkan dengan pipeline aktual. Pertahankan satu penulis bus per proyek.
 
 | Pemilik | Keputusan dan bukti |
 |---|---|
@@ -10,7 +10,7 @@ Gunakan [panduan operasional](delivery.md) dan [catatan rilis](../templates/RELE
 Perintah berikut hanya mencatat fakta yang sudah diperiksa. CLI tidak memvalidasi keaslian bukti, memberi izin, atau menjalankan deployment. Terapkan pembatasan akses di provider dan CI. Isi EVENT dengan satu aksi pada satu waktu. TARGET adalah identitas tujuan produksi yang sama sepanjang siklus. EVIDENCE menunjuk bagian dokumen atau run terkait tanpa rahasia.
 
 ```bash
-python3 "$SKILL/scripts/agent_bus.py" phase --set phase-5-qa
+# Lengkapi Gate 1–4 sesuai bus-controls.md. Mulai di fase 5 yang sudah disetujui.
 python3 "$SKILL/scripts/agent_bus.py" release "$EVENT" --sha "$(git rev-parse HEAD)" --target "$TARGET" --evidence "$EVIDENCE"
 ```
 

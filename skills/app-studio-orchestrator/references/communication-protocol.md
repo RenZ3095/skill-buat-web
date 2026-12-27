@@ -59,6 +59,7 @@ Created automatically by `scripts/agent_bus.py init`:
 python3 <skill_dir>/scripts/agent_bus.py init --project "MyApp"
 
 # 2. Update phase & lock a key decision
+# Requires recorded Gate 1. See bus-controls.md.
 python3 <skill_dir>/scripts/agent_bus.py phase --set "phase-2-architecture" --decision "Use Next.js App Router + Supabase + Tailwind v4 + Motion"
 
 # 3. Register a key file & its exported symbols (prevents rereads!)

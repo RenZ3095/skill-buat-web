@@ -32,3 +32,5 @@ This workspace follows the **App Studio Orchestrator** (`app-studio-orchestrator
    - Default to economical models (`medium` effort) per `references/model-routing.md`.
 
 6. **Release controls**: For audit-only requests never mutate the workspace. Follow app-studio-orchestrator references/release-controls.md after QA. Record staging evidence and specific production approval before deploying. Verify live revision, smoke tests and telemetry or mark unverified. Never include credentials in handoffs.
+
+7. **Bus v1.2**: For writable sessions use doctor and resume, track tasks and read references/bus-controls.md in the installed skill. Record approval evidence for each gate. Escalate after two QA retries. Never bypass blockers with init --force. If the generated bus path belongs to another machine, use the current installation's scripts/agent_bus.py.

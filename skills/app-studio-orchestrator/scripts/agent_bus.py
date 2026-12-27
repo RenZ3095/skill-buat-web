@@ -7,6 +7,7 @@ Works identically in Antigravity and Hermes Agent with Python 3 stdlib only.
 from __future__ import annotations
 
 import argparse
+import studio_controls as controls
 import datetime as dt
 import hashlib
 import json
@@ -66,7 +67,7 @@ def load_state(project_dir: Path) -> dict[str, Any]:
 def save_state(project_dir: Path, state: dict[str, Any]) -> None:
     state["updated_at"] = utc_now()
     state_path = bus_root(project_dir) / STATE_FILE
-    state_path.write_text(json.dumps(state, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    controls.atomic(state_path, json.dumps(state, indent=2, ensure_ascii=False) + "\n")
 
 
 def load_messages(project_dir: Path) -> list[dict[str, Any]]:
@@ -91,8 +92,7 @@ def append_message(project_dir: Path, payload: dict[str, Any]) -> dict[str, Any]
         **payload,
     }
     msg_path = bus_root(project_dir) / MESSAGES_FILE
-    with msg_path.open("a", encoding="utf-8") as fh:
-        fh.write(json.dumps(entry, ensure_ascii=False) + "\n")
+    controls.atomic(msg_path, "".join(json.dumps(m, ensure_ascii=False) + "\n" for m in [*messages, entry]))
     return entry
 
 
@@ -184,6 +184,15 @@ def cmd_release(args: argparse.Namespace) -> None:
         if (previous.get("status") not in allowed or previous.get("sha") != args.sha
                 or previous.get("target") != args.target):
             raise SystemExit("Invalid release transition, SHA or target")
+    if action in ("candidate", "stage-pass", "approve", "deploy", "verify"):
+        if not (bus_root(root)/MESSAGES_FILE).is_file():
+            raise SystemExit("Restore missing message log before release")
+        controls.check_qa(load_messages(root))
+        controls.check(root, state, 4, args.sha)
+    if action in ("stage-fail", "rollback", "abort"):
+        state.get("gates", {}).pop("4", None)
+    if action == "verify":
+        state["qa_rounds"] = 0
     event = dict(sha=args.sha, target=args.target, status=status,
                  evidence=args.evidence, action=action, at=utc_now())
     state.setdefault("release_history", []).append(event)
@@ -196,9 +205,11 @@ def cmd_phase(args: argparse.Namespace) -> None:
     root = Path(args.dir).resolve()
     state = load_state(root)
     if args.set:
+        if controls.phase_id(state["phase"]) == 8 and controls.phase_id(args.set) == 5:
+            raise SystemExit("Re-enter build or an earlier phase for the next release")
         if re.match(r"^phase-[678](?:-|$)", args.set) or state.get("release", {}).get("status") in ACTIVE:
             raise SystemExit("Use release for stages 6–8 and recovery")
-        state["phase"] = args.set
+        controls.advance(root, state, args.set)
     for decision in args.decision or []:
         if decision not in state["locked_decisions"]:
             state["locked_decisions"].append(decision)
@@ -278,6 +289,10 @@ def cmd_post(args: argparse.Namespace) -> None:
             "refs": split_csv(args.refs),
         },
     )
+    if controls.blocking([entry]):
+        state = load_state(root)
+        if state.get("gates", {}).pop("4", None):
+            save_state(root, state)
     print(f"Posted {entry['id']} [{entry['type']}/{entry['severity']}] {entry['from']} -> {entry['to']}")
 
 
@@ -298,9 +313,7 @@ def cmd_resolve(args: argparse.Namespace) -> None:
         print(f"Error: message {args.id} not found.", file=sys.stderr)
         sys.exit(1)
     msg_path = bus_root(root) / MESSAGES_FILE
-    with msg_path.open("w", encoding="utf-8") as fh:
-        for msg in messages:
-            fh.write(json.dumps(msg, ensure_ascii=False) + "\n")
+    controls.atomic(msg_path, "".join(json.dumps(m, ensure_ascii=False) + "\n" for m in messages))
     print(f"Resolved {args.id} by {args.by}")
 
 
@@ -411,6 +424,34 @@ def cmd_status(args: argparse.Namespace) -> None:
         print(f"  - {bug['id']} [{bug['type']}/{bug['severity']}] -> {bug['to']}: {bug['summary']} ({refs})")
 
 
+def cmd_control(args):
+    root = Path(args.dir).resolve()
+    if args.command == "doctor":
+        return controls.doctor(root, args.require)
+    state = load_state(root)
+    messages = load_messages(root)
+    if args.command in ("resume", "progress"):
+        return controls.report(root, state, messages)
+    if args.command == "gate":
+        if args.number == 4 and not (bus_root(root)/MESSAGES_FILE).is_file():
+            raise SystemExit("Restore missing message log before QA approval")
+        controls.approve(root, state, args, messages, utc_now())
+    elif args.command == "task":
+        if args.status == "done" and not (args.evidence or "").strip():
+            raise SystemExit("Completion evidence required")
+        tasks = state.setdefault("tasks", {})
+        title = args.title or tasks.get(args.id, {}).get("title")
+        if not title or not title.strip():
+            raise SystemExit("Provide a title for a new task")
+        tasks[args.id] = dict(title=title, status=args.status, evidence=args.evidence or "", at=utc_now())
+    elif args.command == "qa-reset":
+        if state.get("qa_rounds", 0) < 2 or not args.evidence.strip() or not args.by.strip():
+            raise SystemExit("Escalate after two retries. Require new approval")
+        state.setdefault("qa_escalations", []).append(dict(by=args.by, evidence=args.evidence, at=utc_now()))
+        state["qa_rounds"] = 0
+    save_state(root, state)
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description="Zero-reread inter-agent state bus CLI")
     parser.add_argument("--dir", default=".", help="Project root directory (default: .)")
@@ -474,13 +515,41 @@ def build_parser() -> argparse.ArgumentParser:
     p_status = sub.add_parser("status", help="Show studio progress & open defects")
     p_status.set_defaults(func=cmd_status)
 
+    for name in ("gate", "qa-reset", "resume", "progress", "task", "doctor"):
+        item = sub.add_parser(name)
+        item.set_defaults(func=cmd_control)
+        if name in ("gate", "qa-reset"):
+            item.add_argument("--by", required=True)
+            item.add_argument("--evidence", required=True)
+        if name == "gate":
+            item.add_argument("number", type=int, choices=range(1, 5))
+            item.add_argument("--file", action="append", required=True)
+            item.add_argument("--sha")
+        if name == "task":
+            item.add_argument("id")
+            item.add_argument("status", choices=["todo", "doing", "blocked", "done"])
+            item.add_argument("--title")
+            item.add_argument("--evidence")
+        if name == "doctor":
+            item.add_argument("--require", action="append", default=[])
     return parser
 
 
 def main() -> None:
     parser = build_parser()
     args = parser.parse_args()
-    args.func(args)
+    root = Path(args.dir).resolve()
+    folder = bus_root(root)
+    if args.command == "doctor":
+        return args.func(args)
+    if args.command == "init":
+        folder.mkdir(parents=True, exist_ok=True)
+    if not folder.is_dir():
+        raise SystemExit("No local bus. Use init for a new writable project")
+    with controls.exclusive(folder):
+        if args.command == "init" and not args.force and (folder / STATE_FILE).exists():
+            return controls.report(root, load_state(root), load_messages(root))
+        args.func(args)
 
 
 if __name__ == "__main__":
