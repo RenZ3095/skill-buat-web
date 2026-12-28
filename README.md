@@ -13,7 +13,19 @@ python3 -m unittest discover -s tests -v
 python3 skills/app-studio-orchestrator/scripts/install_project.py "$HOME/proyek/aplikasi"
 ```
 
-Uji runtime opsional dengan `python3 tests/runtime_smoke.py --live` setelah login ke agy dan codex. Memakai kuota satu prompt per CLI, menguji pembacaan versi dan bukti Gate 4 dengan kode acak pada salinan sementara. Tidak menginstal secara global. PASS berarti CLI membaca referensi yang tepat, bukan sertifikasi deployment.
+Uji runtime opsional dengan `python3 tests/runtime_smoke.py --live` setelah login ke `agy` dan `codex`. Memakai kuota satu prompt per CLI, memakai probe ID acak 8 karakter hex (`secrets.token_hex(4)`), memvalidasi output JSON secara *exact match* (tanpa *partial match*) terhadap `metadata.version` di `SKILL.md`, `QA_REPORT.md`, dan probe ID pada salinan sementara, serta memisahkan status `BLOCKED` (CLI tidak ada, timeout, auth error, runtime error) dan `FAIL` (parsing error, validation failure) dengan diagnostik tersanitasi. Tidak menginstal secara global. PASS berarti CLI membaca referensi yang tepat, bukan sertifikasi deployment.
+
+## Kompatibilitas Versi
+
+| Komponen | Dukungan | Catatan |
+| :--- | :--- | :--- |
+| Python | 3.10+ | Hanya memakai Python standard library |
+| Google Antigravity (`agy` / IDE) | Didukung | Global via `~/.gemini/config/skills/` (symlink ke `~/.agents/skills/`) |
+| OpenAI Codex CLI | Didukung | Memindai `~/.agents/skills/` secara native (jangan duplikasi ke `~/.codex/skills/`) |
+| Hermes Agent | Didukung (opsional) | Global via `~/.hermes/skills/` (symlink ke `~/.agents/skills/`) |
+| `STATE.json` v1.0 / v1.1 | Kompatibel | Tetap terbaca tanpa `init --force`; field lama dipertahankan |
+
+Lihat [CHANGELOG.md](CHANGELOG.md) untuk rincian perubahan per versi.
 
 Installer menyalin satu skill ke `.agents/skills/app-studio-orchestrator` di proyek. Instalasi identik aman diulang. Jika berbeda, tinjau perubahan lalu tambahkan `--upgrade` untuk membuat cadangan di root proyek. Pindahkan cadangan keluar sebelum commit. Tidak perlu memasang Hermes. Untuk sesi remote sertakan direktori skill dalam checkout proyek. Buka sesi baru pada folder aplikasi.
 
@@ -53,10 +65,14 @@ hermes skills install RenZ3095/skill-buat-web/app-studio-orchestrator
 hermes skills list --source local
 ```
 
-### 2. Pasang Sekaligus untuk Antigravity + Hermes (1 Sumber di Laptop)
+### 2. Pasang Global untuk Antigravity + Codex + Hermes (1 Sumber di Laptop)
 ```bash
-git clone https://github.com/RenZ3095/skill-buat-web.git /tmp/skill-buat-web
-python3 /tmp/skill-buat-web/skills/app-studio-orchestrator/scripts/setup_hermes.py \
+git clone https://github.com/RenZ3095/skill-buat-web.git "$HOME/Developer/skills/skill-buat-web"
+python3 "$HOME/Developer/skills/skill-buat-web/skills/app-studio-orchestrator/scripts/setup_hermes.py"
+```
+Skrip menyimpan satu salinan kanonik di `~/.agents/skills/app-studio-orchestrator` (otomatis terbaca oleh Codex secara native tanpa duplikasi di `~/.codex/skills/`), lalu membuat symlink ke `~/.gemini/config/skills/` (Antigravity) dan `~/.hermes/skills/` (Hermes jika tersedia). Tambahkan opsi berikut hanya bila Anda juga memakai profil Hermes 2-seat atau plugin tambahan:
+```bash
+python3 "$HOME/Developer/skills/skill-buat-web/skills/app-studio-orchestrator/scripts/setup_hermes.py" \
   --install-plugins \
   --install-recommended-skills \
   --setup-2seat-profiles
@@ -108,8 +124,76 @@ Jangan menimpa auth.json, .env, atau config.yaml Hermes yang sudah ada. Setelah 
 
 ---
 
+## Contoh Penggunaan Bus v1.2
+
+```bash
+SKILL="$HOME/.agents/skills/app-studio-orchestrator"
+studio_bus() { python3 "$SKILL/scripts/agent_bus.py" "$@"; }
+
+# 1. Periksa dependensi & inisialisasi / resume proyek
+studio_bus doctor
+studio_bus init --project "AplikasiSaya"
+
+# 2. Catat task & progress (status done wajib --evidence)
+studio_bus task FR-01 doing --title "Alur login"
+studio_bus task FR-01 done --evidence "tests/login.spec.ts"
+studio_bus progress
+
+# 3. Persetujuan Gate 1–4 berbasis artefak nyata (tunggu keputusan user dulu)
+studio_bus phase --set phase-1-product
+studio_bus gate 1 --by "owner" --evidence "review-gate-1" --file docs/PRD.md --file docs/SRS.md
+
+# 4. Handoff & brief ringkas antaragen (zero-reread)
+studio_bus handoff --from pm-analyst --to architect --summary "PRD/SRS disetujui" --artifacts docs/PRD.md,docs/SRS.md
+studio_bus brief architect
+studio_bus resume
+```
+
+## Panduan Upgrade
+
+1. Tarik update terbaru pada clone repository Anda:
+   ```bash
+   git fetch --all --prune
+   git checkout main   # atau branch fitur yang ingin diuji
+   git pull --ff-only
+   ```
+2. Jalankan seluruh automated test sebelum memasang:
+   ```bash
+   python3 -m unittest discover -s tests -v
+   ```
+3. Perbarui instalasi **global** (backup otomatis disimpan ke `<config>/studio-backups/v-*/app-studio-orchestrator` di luar direktori discovery):
+   ```bash
+   python3 skills/app-studio-orchestrator/scripts/setup_hermes.py
+   ```
+   Untuk instalasi **proyek-lokal**, gunakan:
+   ```bash
+   python3 skills/app-studio-orchestrator/scripts/install_project.py "$HOME/proyek/aplikasi" --upgrade
+   ```
+   *(Pindahkan folder `.studio-backup-*` keluar dari root proyek sebelum commit.)*
+4. Buka sesi chat baru atau reload IDE agar ringkasan deskripsi skill di awal sesi diperbarui.
+
+## Troubleshooting
+
+- **Skill muncul ganda di Codex**: Codex membaca `~/.codex/skills` dan `~/.agents/skills` sekaligus. Simpan sumber utama hanya di `~/.agents/skills/app-studio-orchestrator` dan hapus duplikat di `~/.codex/skills/app-studio-orchestrator` jika ada.
+- **`Gate N stale: <file>`**: Isi artefak berubah setelah persetujuan. Tinjau ulang perubahan lalu jalankan ulang `gate N` (dan `gate 4` bila perlu).
+- **`Open P0/P1: MSG-xxxx`**: Selesaikan tiket `QA_BUG`/`BLOCKER` berprioritas `P0`/`P1` via `agent_bus.py resolve`, lalu ulangi `gate 4` bila Gate 4 ikut dibatalkan.
+- **`QA retry limit reached: escalate to user`**: Dua putaran perbaikan (`phase-5` → `phase-4`) sudah terpakai. Eskalasikan ke user, lalu jalankan `agent_bus.py qa-reset --by "<owner>" --evidence "<rujukan>"`.
+- **Gagal di `tests/runtime_smoke.py --live`**:
+  - `BLOCKED: CLI not found` — pastikan `agy`/`codex` ada di `PATH`.
+  - `BLOCKED: auth error` — periksa login CLI (`codex login status` atau login `agy`).
+  - `BLOCKED: timeout` — jaringan lambat atau CLI menunggu prompt interaktif.
+  - `FAIL: parsing error` — output model bukan objek JSON valid dengan key `version`, `gate4_report`, `probe_id`.
+  - `FAIL: validation failure` — nilai `version`, `gate4_report`, atau `probe_id` tidak sama persis (*exact match*).
+- **Sesi IDE lama masih menampilkan versi lama**: Mulai percakapan baru atau reload jendela Antigravity/Codex agar metadata skill terbaru dimuat.
+
 ## Struktur Repositori
 ```text
+CHANGELOG.md
+README.md
+tests/
+├── runtime_smoke.py
+├── test_runtime_smoke.py
+└── test_studio.py
 skills/
 └── app-studio-orchestrator/
     ├── SKILL.md
