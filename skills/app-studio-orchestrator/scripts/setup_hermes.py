@@ -7,6 +7,7 @@ Safe by default: never overwrites auth credentials or existing Hermes config.yam
 from __future__ import annotations
 
 import argparse
+import tempfile
 import os
 import platform
 import shutil
@@ -28,29 +29,47 @@ def run_cmd(cmd: list[str], check: bool = False) -> subprocess.CompletedProcess[
     return subprocess.run(cmd, text=True, capture_output=True, check=check)
 
 
-def sync_directory(src: Path, dst: Path) -> None:
-    dst.parent.mkdir(parents=True, exist_ok=True)
-    if dst.is_symlink():
-        dst.unlink()
-    elif dst.exists():
-        shutil.rmtree(dst)
-    shutil.copytree(src, dst)
-
-
-def link_or_copy(src: Path, dst: Path) -> str:
+def replace_install(src: Path, dst: Path, link: bool) -> str:
+    """Stage first, keep old installs outside all discovery directories."""
     dst.parent.mkdir(parents=True, exist_ok=True)
     if dst.resolve() == src.resolve():
         return "already canonical"
-    if dst.is_symlink() or dst.is_file():
-        dst.unlink()
-    elif dst.exists():
-        shutil.rmtree(dst)
-    try:
-        os.symlink(src, dst, target_is_directory=True)
-        return "symlinked"
-    except OSError:
-        shutil.copytree(src, dst)
-        return "copied (symlink unavailable)"
+    if dst.resolve() in src.resolve().parents or src.resolve() in dst.resolve().parents:
+        raise SystemExit("Refusing nested installation")
+    with tempfile.TemporaryDirectory(dir=dst.parent) as staging:
+        fresh = Path(staging) / "new"
+        mode = "copied"
+        if link:
+            try:
+                fresh.symlink_to(src.resolve(), target_is_directory=True)
+                mode = "symlinked"
+            except OSError:
+                pass
+        if not fresh.is_symlink():
+            shutil.copytree(src, fresh, ignore=shutil.ignore_patterns("__pycache__", "*.pyc"))
+        old = None
+        if dst.exists() or dst.is_symlink():
+            # All supported destinations end with <config>/skills/<skill>.
+            backups = dst.parent.parent / "studio-backups"
+            backups.mkdir(exist_ok=True, mode=0o700)
+            old = Path(tempfile.mkdtemp(prefix="v-", dir=backups)) / dst.name
+            dst.rename(old)
+            print(f"[backup] {old}")
+        try:
+            fresh.rename(dst)
+        except OSError:
+            if old:
+                old.rename(dst)
+            raise
+        return mode
+
+
+def sync_directory(src: Path, dst: Path) -> None:
+    replace_install(src, dst, False)
+
+
+def link_or_copy(src: Path, dst: Path) -> str:
+    return replace_install(src, dst, True)
 
 
 def make_scripts_executable(skill_dir: Path) -> None:

@@ -55,7 +55,7 @@ Antigravity supports three orchestration patterns depending on project size:
 - **Orchestrator** is your main conversation (using **Gemini 4 Carbon** or **Orchestrator** mode).
 - Use `define_subagent` once per session to register lightweight role definitions (`pm-analyst`, `architect`, `ui-designer`, `fe-engineer`, `be-engineer`, `qa-guardian`) with `enable_write_tools: true`.
 - Launch independent phases in parallel (e.g., `fe-engineer` and `be-engineer` simultaneously in Phase 4) via a single `invoke_subagent` call.
-- For **UI/Visual QA in Phase 5**, delegate live browser testing to Antigravity's built-in **`browser` subagent** with `Model: "flash"` (mandatory default for low quota burn).
+- For **UI/Visual QA in Phase 5**, delegate live browser testing to Antigravity's built-in **`browser` subagent** with `Model: "flash"` (when available, otherwise use the host browser or Playwright).
 - For follow-up bug fixes, reuse an existing idle subagent via `send_message` with a delta bug ticket (`file:Lstart-Lend`) rather than spawning a brand-new subagent—this preserves warm prompt cache and avoids re-reading!
 
 ### Pattern B: `/swarm` (For Large Multi-Module Apps — Only When User Invokes `/swarm`)

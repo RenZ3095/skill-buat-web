@@ -31,6 +31,7 @@ Run commands directly and capture ONLY failing outputs:
 - Start the app server cleanly (`IsDaemon: true` in Antigravity, or background process in Hermes).
 - Execute Playwright E2E flows for critical user journeys (happy path + negative/edge path).
 - Perform live browser visual inspection:
+  - **Codex**: Use an available browser or Playwright. Record missing runtime as untested.
   - **Antigravity**: Delegate to the built-in **`browser` subagent** with `Model: "flash"`.
   - **Hermes Agent**: Use Hermes's built-in browser tool + screenshot vision analysis (Seat B `GPT-6.1 Terra`).
 - Verify across viewports:
